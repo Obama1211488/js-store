@@ -3,7 +3,7 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>Книжный магазин на JavaScript</title>
+  <title>Магазин</title>
   <meta name="description" content="Магазин на чистом JavaScript: каталог, корзина, скидки и оформление заказа.">
   <style>
     :root {
@@ -32,13 +32,10 @@
       font: clamp(0.95rem, 0.9rem + 0.2vw, 1.0625rem) / 1.55 system-ui, -apple-system, "Segoe UI", sans-serif;
     }
 
-    header, .layout { max-width: 68rem; margin-inline: auto; }
+    .layout { max-width: 68rem; margin-inline: auto; }
 
-    h1 { margin: 0 0 var(--space-s); font-size: clamp(1.5rem, 1.2rem + 1.5vw, 2.25rem); line-height: 1.15; }
     h2 { margin: 0 0 var(--space-m); font-size: 1.125rem; }
     p { margin: 0 0 var(--space-s); }
-
-    .lead { color: var(--color-muted); margin-bottom: var(--space-l); max-width: 46rem; }
 
     .layout {
       display: grid;
@@ -218,11 +215,6 @@
   </style>
 </head>
 <body>
-  <header>
-    <h1>Книжный магазин на JavaScript</h1>
-    <p class="lead">Каталог, корзина, скидки и оформление заказа работают прямо на странице. Ничего запускать не нужно.</p>
-  </header>
-
   <div id="status" role="status" aria-live="polite" hidden></div>
 
   <div class="layout">
