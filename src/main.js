@@ -1,112 +1,173 @@
 import { loadProducts, searchProducts, filterProducts, sortProductsByPrice } from "./catalog.js";
 import { prepareCustomer } from "./customer.js";
 import { createCart } from "./cart.js";
-import { calculateTotals, formatMoney } from "./pricing.js";
-import { checkout, checkoutState, createOrderIdGenerator, createReceipt, delay } from "./orders.js";
+import { calculateTotals } from "./pricing.js";
+import { checkout, checkoutState, createReceipt } from "./orders.js";
+import {
+  refs,
+  setStatus,
+  renderProducts,
+  renderCart,
+  renderTotals,
+  renderReceipt,
+  setProcessing,
+} from "./ui.js";
 
 const PRODUCTS_URL = new URL("../products.json", import.meta.url);
 
-const rawCustomer = {
-  name: "  Анна Смирнова ",
-  email: "  Anna.Smirnova@Example.COM ",
-  isVip: true,
+const state = {
+  products: [],
+  query: "",
+  category: "all",
+  sort: "none",
+  onlyAvailable: false,
 };
 
-const priceTable = (products) =>
-  products.map(({ id, title, category, price, stock }) => ({
-    id,
-    title,
-    category,
-    price: formatMoney(price),
-    stock,
-  }));
+let cart;
 
-function printTotals(totals) {
-  console.table({
-    "Товары": formatMoney(totals.subtotal),
-    [`Скидка ${totals.discountPercent}%`]: formatMoney(totals.discountAmount),
-    "После скидки": formatMoney(totals.subtotalAfterDiscount),
-    "Доставка": formatMoney(totals.delivery),
-    "Итого": formatMoney(totals.total),
-    "Промокод": totals.appliedPromoCode ?? "не применён",
+function readCustomer() {
+  return prepareCustomer({
+    name: refs.name.value,
+    email: refs.email.value,
+    phone: refs.phone.value,
+    isVip: refs.vip.checked,
   });
 }
 
-async function runExperiments(cart) {
-  console.group("Эксперименты");
+function visibleProducts() {
+  let list = searchProducts(state.products, state.query);
+  list = filterProducts(list, {
+    category: state.category === "all" ? undefined : state.category,
+    onlyAvailable: state.onlyAvailable,
+  });
+  if (state.sort !== "none") list = sortProductsByPrice(list, state.sort);
+  return list;
+}
 
-  const { print } = cart;
+function currentTotals() {
+  return calculateTotals(cart.getItems(), readCustomer(), refs.promo.value);
+}
+
+function refresh() {
+  const items = cart.getItems();
+  renderProducts(visibleProducts(), items, { onAdd: handleAdd });
+  renderCart(items, {
+    onIncrease: (id) => handleAdd(id),
+    onDecrease: handleDecrease,
+    onRemove: handleRemove,
+  });
+  renderTotals(currentTotals());
+  refs.checkout.disabled = checkoutState.isProcessing || items.length === 0;
+}
+
+function handleAdd(productId) {
   try {
-    print();
+    cart.add(productId, 1);
+    refresh();
   } catch (error) {
-    console.log("this потерян при деструктуризации:", error.message);
+    setStatus(error.message, "error");
   }
-  const boundPrint = cart.print.bind(cart);
-  boundPrint();
+}
 
-  const first = createOrderIdGenerator("A");
-  const second = createOrderIdGenerator("B");
-  console.log("Замыкания:", first(), first(), second(), "| счётчик снаружи:", first.counter);
+function handleDecrease(productId) {
+  const item = cart.getItems().find((candidate) => candidate.productId === productId);
+  if (item === undefined) return;
+  try {
+    if (item.quantity === 1) {
+      cart.remove(productId);
+    } else {
+      cart.setQuantity(productId, item.quantity - 1);
+    }
+    refresh();
+  } catch (error) {
+    setStatus(error.message, "error");
+  }
+}
 
-  console.log("Event Loop: 1 (синхронно)");
-  setTimeout(() => console.log("Event Loop: 4 (макрозадача, setTimeout 0)"), 0);
-  Promise.resolve().then(() => console.log("Event Loop: 3 (микрозадача, then)"));
-  console.log("Event Loop: 2 (синхронно)");
-  await delay(20);
+function handleRemove(productId) {
+  try {
+    cart.remove(productId);
+    refresh();
+  } catch (error) {
+    setStatus(error.message, "error");
+  }
+}
 
-  console.groupEnd();
+async function handleCheckout() {
+  const items = cart.getItems();
+  if (items.length === 0) {
+    setStatus("Корзина пуста, оформлять нечего.", "error");
+    return;
+  }
+
+  const customer = readCustomer();
+  if (customer.name === "") {
+    setStatus("Укажите имя покупателя.", "error");
+    refs.name.focus();
+    return;
+  }
+  if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(customer.email)) {
+    setStatus("Укажите корректный email.", "error");
+    refs.email.focus();
+    return;
+  }
+
+  setProcessing(true);
+  setStatus("Оформляем заказ…", "info");
+  try {
+    const order = await checkout({
+      cart,
+      products: state.products,
+      customer,
+      promoCode: refs.promo.value,
+      failPayment: refs.failPayment.checked,
+    });
+    renderReceipt(createReceipt(order));
+    setStatus(`Заказ ${order.id} оформлен.`, "success");
+  } catch (error) {
+    setStatus(error.message, "error");
+  } finally {
+    setProcessing(false);
+    refresh();
+    refs.checkout.disabled = cart.getItems().length === 0;
+  }
+}
+
+function bindEvents() {
+  refs.search.addEventListener("input", () => {
+    state.query = refs.search.value;
+    refresh();
+  });
+  refs.category.addEventListener("change", () => {
+    state.category = refs.category.value;
+    refresh();
+  });
+  refs.sort.addEventListener("change", () => {
+    state.sort = refs.sort.value;
+    refresh();
+  });
+  refs.onlyAvailable.addEventListener("change", () => {
+    state.onlyAvailable = refs.onlyAvailable.checked;
+    refresh();
+  });
+  refs.promo.addEventListener("input", refresh);
+  refs.vip.addEventListener("change", refresh);
+  refs.checkout.addEventListener("click", handleCheckout);
 }
 
 async function main() {
-  console.group("1. Загрузка каталога");
-  let products;
   try {
-    products = await loadProducts(PRODUCTS_URL);
+    state.products = await loadProducts(PRODUCTS_URL);
   } catch (error) {
-    console.error(error.message, error.cause ?? "");
+    setStatus(`${error.message}. Каталог не загрузился.`, "error");
+    refs.products.replaceChildren();
     return;
-  } finally {
-    console.groupEnd();
   }
 
-  const customer = prepareCustomer(rawCustomer);
-  console.log("2. Покупатель:", customer);
-  console.table(priceTable(products));
-
-  console.log("3. Поиск «  JAVASCRIPT »:");
-  console.table(priceTable(searchProducts(products, "  JAVASCRIPT ")));
-
-  console.log("4. Доступные книги по возрастанию цены:");
-  const books = filterProducts(products, { category: "books", onlyAvailable: true });
-  console.table(priceTable(sortProductsByPrice(books, "asc")));
-
-  const cart = createCart(products);
-  cart.add(1, 2);
-  cart.add(2, 1);
-  console.log("5. Корзина:");
-  cart.print();
-
-  console.log("6. Стоимость с промокодом «  js10 »:");
-  const totals = calculateTotals(cart.getItems(), customer, "  js10 ");
-  printTotals(totals);
-
-  console.log("7. Оформление с отклонённым платежом:");
-  try {
-    await checkout({ cart, products, customer, promoCode: "js10", failPayment: true });
-  } catch (error) {
-    console.error("Ошибка оформления:", error.message);
-    console.log("Корзина сохранилась:");
-    cart.print();
-  }
-
-  console.log("8. Повторное оформление:");
-  const order = await checkout({ cart, products, customer, promoCode: "js10", failPayment: false });
-
-  console.log("9. Чек:\n" + createReceipt(order));
-  cart.print();
-  console.log("isProcessing:", checkoutState.isProcessing);
-
-  await runExperiments(cart);
+  cart = createCart(state.products);
+  bindEvents();
+  refresh();
+  setStatus("");
 }
 
-main().catch((error) => console.error("Неожиданная ошибка:", error));
+main();

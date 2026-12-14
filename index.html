@@ -3,66 +3,304 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>js-store: консольный магазин</title>
-  <meta name="description" content="Учебное консольное приложение интернет-магазина на JavaScript: каталог, корзина, расчёт стоимости и асинхронное оформление заказа.">
+  <title>Книжный магазин на JavaScript</title>
+  <meta name="description" content="Магазин на чистом JavaScript: каталог, корзина, скидки и оформление заказа.">
   <style>
     :root {
       --color-bg: #faf8f5;
+      --color-surface: #fff;
       --color-text: #2a2622;
       --color-muted: #6b625a;
       --color-accent: #1f5f4a;
+      --color-accent-soft: #e6efe9;
       --color-line: #ddd5cb;
+      --color-error: #9b2c2c;
+      --color-success: #1f5f4a;
       --space-s: 0.5rem;
       --space-m: 1rem;
       --space-l: 2rem;
+      --radius: 10px;
     }
 
     *, *::before, *::after { box-sizing: border-box; }
 
     body {
       margin: 0;
-      padding: var(--space-l) var(--space-m);
+      padding: var(--space-l) var(--space-m) 4rem;
       background: var(--color-bg);
       color: var(--color-text);
-      font: clamp(1rem, 0.95rem + 0.3vw, 1.125rem) / 1.6 system-ui, sans-serif;
+      font: clamp(0.95rem, 0.9rem + 0.2vw, 1.0625rem) / 1.55 system-ui, -apple-system, "Segoe UI", sans-serif;
     }
 
-    main { max-width: 42rem; margin-inline: auto; }
+    header, .layout { max-width: 68rem; margin-inline: auto; }
 
-    h1 { margin: 0 0 var(--space-m); font-size: clamp(1.5rem, 1.2rem + 1.5vw, 2.25rem); line-height: 1.2; text-wrap: balance; }
-    h2 { margin: var(--space-l) 0 var(--space-s); font-size: 1.125rem; }
-    p, ol { margin: 0 0 var(--space-m); }
-    ol { padding-inline-start: 1.25rem; }
-    li + li { margin-top: var(--space-s); }
+    h1 { margin: 0 0 var(--space-s); font-size: clamp(1.5rem, 1.2rem + 1.5vw, 2.25rem); line-height: 1.15; }
+    h2 { margin: 0 0 var(--space-m); font-size: 1.125rem; }
+    p { margin: 0 0 var(--space-s); }
 
-    code, kbd {
-      padding: 0.1em 0.35em;
+    .lead { color: var(--color-muted); margin-bottom: var(--space-l); max-width: 46rem; }
+
+    .layout {
+      display: grid;
+      grid-template-columns: minmax(0, 1fr) 21rem;
+      gap: var(--space-l);
+      align-items: start;
+    }
+
+    @media (max-width: 60rem) {
+      .layout { grid-template-columns: minmax(0, 1fr); }
+    }
+
+    .panel {
+      background: var(--color-surface);
       border: 1px solid var(--color-line);
-      border-radius: 4px;
-      background: #fff;
-      font-size: 0.9em;
+      border-radius: var(--radius);
+      padding: var(--space-m);
     }
 
-    .hint { color: var(--color-muted); }
+    .toolbar {
+      display: grid;
+      grid-template-columns: minmax(0, 2fr) minmax(0, 1fr) minmax(0, 1fr);
+      gap: var(--space-s);
+      margin-bottom: var(--space-m);
+    }
+
+    @media (max-width: 40rem) {
+      .toolbar { grid-template-columns: minmax(0, 1fr); }
+    }
+
+    label { display: block; font-size: 0.8125rem; color: var(--color-muted); margin-bottom: 0.25rem; }
+
+    input[type="text"], input[type="email"], input[type="tel"], input[type="search"], select {
+      width: 100%;
+      padding: 0.5rem 0.6rem;
+      border: 1px solid var(--color-line);
+      border-radius: 8px;
+      background: var(--color-surface);
+      color: inherit;
+      font: inherit;
+    }
+
+    .check {
+      display: flex;
+      align-items: center;
+      gap: 0.45rem;
+      margin-bottom: var(--space-s);
+      font-size: 0.9375rem;
+      color: var(--color-text);
+    }
+    .check input { accent-color: var(--color-accent); }
+
+    #products {
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(15rem, 1fr));
+      gap: var(--space-m);
+    }
+
+    .card {
+      display: flex;
+      flex-direction: column;
+      gap: 0.35rem;
+      background: var(--color-surface);
+      border: 1px solid var(--color-line);
+      border-radius: var(--radius);
+      padding: var(--space-m);
+    }
+
+    .card--out { opacity: 0.6; }
+    .card__title { margin: 0; font-size: 1rem; line-height: 1.3; }
+    .card__meta { margin: 0; font-size: 0.8125rem; color: var(--color-muted); text-transform: uppercase; letter-spacing: 0.04em; }
+    .card__price { margin: 0.15rem 0 0; font-size: 1.125rem; font-weight: 600; }
+    .card__stock { margin: 0; font-size: 0.8125rem; color: var(--color-muted); }
+    .card .button { margin-top: auto; }
+
+    .button {
+      padding: 0.55rem 0.9rem;
+      border: 1px solid var(--color-accent);
+      border-radius: 8px;
+      background: var(--color-accent);
+      color: #fff;
+      font: inherit;
+      font-weight: 500;
+      cursor: pointer;
+      transition: background 0.15s ease, opacity 0.15s ease;
+    }
+    .button:hover:not(:disabled) { background: #17493a; }
+    .button:disabled { opacity: 0.45; cursor: not-allowed; }
+    .button--wide { width: 100%; margin-top: var(--space-m); }
+
+    .stepper { display: flex; align-items: center; gap: 0.4rem; }
+    .stepper__button {
+      width: 1.9rem; height: 1.9rem;
+      display: grid; place-items: center;
+      border: 1px solid var(--color-line);
+      border-radius: 6px;
+      background: var(--color-bg);
+      font: inherit;
+      line-height: 1;
+      cursor: pointer;
+    }
+    .stepper__button:hover { border-color: var(--color-accent); }
+    .stepper__value { min-width: 1.4rem; text-align: center; font-variant-numeric: tabular-nums; }
+
+    .link-button {
+      margin-left: auto;
+      padding: 0;
+      border: 0;
+      background: none;
+      color: var(--color-muted);
+      font: inherit;
+      font-size: 0.8125rem;
+      text-decoration: underline;
+      cursor: pointer;
+    }
+    .link-button:hover { color: var(--color-error); }
+
+    .line {
+      display: grid;
+      grid-template-columns: 1fr auto;
+      gap: 0.25rem var(--space-s);
+      padding: var(--space-s) 0;
+      border-bottom: 1px dashed var(--color-line);
+    }
+    .line:last-child { border-bottom: 0; }
+    .line__title { margin: 0; font-size: 0.9375rem; }
+    .line__sum { margin: 0; font-size: 0.9375rem; font-weight: 600; white-space: nowrap; }
+    .line .stepper { grid-column: 1 / -1; }
+
+    .totals { margin-top: var(--space-m); padding-top: var(--space-m); border-top: 1px solid var(--color-line); }
+    .totals__row { display: flex; justify-content: space-between; gap: var(--space-s); padding: 0.2rem 0; font-size: 0.9375rem; }
+    .totals__row--total { margin-top: 0.35rem; padding-top: 0.5rem; border-top: 1px solid var(--color-line); font-size: 1.0625rem; font-weight: 700; }
+    .hint { margin-top: 0.4rem; font-size: 0.8125rem; color: var(--color-muted); }
+
+    .empty { margin: 0; padding: var(--space-m); color: var(--color-muted); font-size: 0.9375rem; }
+
+    #status {
+      position: sticky;
+      top: 0;
+      z-index: 10;
+      max-width: 68rem;
+      margin: 0 auto var(--space-m);
+      padding: 0.6rem 0.9rem;
+      border: 1px solid var(--color-line);
+      border-left: 4px solid var(--color-accent);
+      border-radius: 8px;
+      background: var(--color-surface);
+      font-size: 0.9375rem;
+    }
+    #status[data-tone="error"] { border-left-color: var(--color-error); color: var(--color-error); }
+    #status[data-tone="success"] { border-left-color: var(--color-success); color: var(--color-success); }
+    #status[hidden] { display: none; }
+
+    .receipt {
+      margin: 0;
+      padding: var(--space-m);
+      border: 1px dashed var(--color-line);
+      border-radius: 8px;
+      background: var(--color-bg);
+      font-family: ui-monospace, "Cascadia Code", Consolas, monospace;
+      font-size: 0.8125rem;
+      line-height: 1.6;
+      white-space: pre-wrap;
+      overflow-x: auto;
+    }
+
+    .counter { font-weight: 400; color: var(--color-muted); font-size: 0.9375rem; }
+    .aside-stack { display: flex; flex-direction: column; gap: var(--space-m); }
+
+    fieldset { margin: 0 0 var(--space-m); padding: 0; border: 0; }
+    legend { padding: 0; font-size: 0.8125rem; color: var(--color-muted); margin-bottom: 0.35rem; }
+    .field + .field { margin-top: var(--space-s); }
+
     a { color: var(--color-accent); }
-    a:focus-visible, button:focus-visible { outline: 3px solid var(--color-accent); outline-offset: 2px; }
+    :focus-visible { outline: 3px solid var(--color-accent); outline-offset: 2px; }
+    [aria-busy="true"] { opacity: 0.6; pointer-events: none; }
   </style>
 </head>
 <body>
-  <main>
-    <h1>Консольный магазин</h1>
-    <p>Приложение работает в консоли браузера: здесь выводится только инструкция. Модули ES не загружаются с <code>file://</code>, поэтому нужен локальный сервер.</p>
+  <header>
+    <h1>Книжный магазин на JavaScript</h1>
+    <p class="lead">Каталог, корзина, скидки и оформление заказа работают прямо на странице. Ничего запускать не нужно.</p>
+  </header>
 
-    <h2>Как запустить</h2>
-    <ol>
-      <li>В папке проекта выполните <code>python3 -m http.server 8000</code>.</li>
-      <li>Откройте <a href="http://localhost:8000/">localhost:8000</a>.</li>
-      <li>Нажмите <kbd>F12</kbd> и перейдите на вкладку «Консоль».</li>
-    </ol>
-    <p class="hint">Заказ оформляется примерно две секунды: сначала с отклонённым платежом, затем успешно.</p>
+  <div id="status" role="status" aria-live="polite" hidden></div>
 
-    <noscript><p>Для работы приложения нужен включённый JavaScript.</p></noscript>
-  </main>
+  <div class="layout">
+    <main>
+      <section class="panel">
+        <h2>Каталог <span class="counter" id="products-count">0</span></h2>
+
+        <div class="toolbar">
+          <div>
+            <label for="search">Поиск</label>
+            <input type="search" id="search" placeholder="Например, JavaScript" autocomplete="off">
+          </div>
+          <div>
+            <label for="category">Категория</label>
+            <select id="category">
+              <option value="all">Все</option>
+              <option value="books">Книги</option>
+              <option value="stationery">Канцелярия</option>
+            </select>
+          </div>
+          <div>
+            <label for="sort">Цена</label>
+            <select id="sort">
+              <option value="none">Без сортировки</option>
+              <option value="asc">По возрастанию</option>
+              <option value="desc">По убыванию</option>
+            </select>
+          </div>
+        </div>
+
+        <label class="check"><input type="checkbox" id="only-available"> Только в наличии</label>
+
+        <div id="products"></div>
+      </section>
+    </main>
+
+    <aside class="aside-stack">
+      <section class="panel" id="cart-box">
+        <h2>Корзина <span class="counter" id="cart-count">0</span></h2>
+        <div id="cart"></div>
+        <div class="totals" id="totals"></div>
+      </section>
+
+      <section class="panel">
+        <h2>Оформление</h2>
+        <fieldset>
+          <legend>Покупатель</legend>
+          <div class="field">
+            <label for="name">Имя</label>
+            <input type="text" id="name" value="Анна Смирнова" autocomplete="name">
+          </div>
+          <div class="field">
+            <label for="email">Email</label>
+            <input type="email" id="email" value="anna.smirnova@example.com" autocomplete="email">
+          </div>
+          <div class="field">
+            <label for="phone">Телефон</label>
+            <input type="tel" id="phone" placeholder="+7 900 000-00-00" autocomplete="tel">
+          </div>
+        </fieldset>
+
+        <div class="field">
+          <label for="promo">Промокод</label>
+          <input type="text" id="promo" placeholder="JS10" autocomplete="off">
+        </div>
+
+        <label class="check" style="margin-top: var(--space-s)"><input type="checkbox" id="vip" checked> VIP-покупатель (5%)</label>
+        <label class="check"><input type="checkbox" id="fail-payment"> Смоделировать отказ банка</label>
+
+        <button type="button" class="button button--wide" id="checkout">Оформить заказ</button>
+      </section>
+
+      <section class="panel" id="receipt-box" hidden>
+        <h2>Чек</h2>
+        <pre class="receipt" id="receipt"></pre>
+      </section>
+    </aside>
+  </div>
 
   <script type="module" src="./src/main.js"></script>
 </body>
