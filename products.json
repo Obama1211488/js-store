@@ -1,0 +1,7 @@
+[
+  { "id": 1, "title": "  JavaScript для начинающих  ", "category": "books", "price": 129900, "stock": 3 },
+  { "id": 2, "title": "  Блокнот в клетку  ", "category": "stationery", "price": 79900, "stock": 10 },
+  { "id": 3, "title": "Чистый код на практике   ", "category": "books", "price": 189900, "stock": 5 },
+  { "id": 4, "title": "  Шариковая ручка", "category": "stationery", "price": 4900, "stock": 50 },
+  { "id": 5, "title": " Алгоритмы. Том 2 ", "category": "books", "price": 249900, "stock": 0 }
+]
